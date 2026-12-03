@@ -4,9 +4,12 @@ export interface PokemonProps {
   id: string;
   name: string;
   type: string;
+  level?: number;
   hp: number;
   attack: number;
   defense: number;
+  spriteUrl?: string | null;
+  trainerId?: string | null;
 }
 
 export class Pokemon {
@@ -31,8 +34,16 @@ export class Pokemon {
     if (props.defense <= 0) {
       throw new AppError('A defesa do Pokémon deve ser maior que zero.', 400);
     }
+    if (props.level !== undefined && (props.level < 1 || props.level > 100)) {
+      throw new AppError('O nível do Pokémon deve estar entre 1 e 100.', 400);
+    }
 
-    this.props = { ...props };
+    this.props = {
+      ...props,
+      level: props.level ?? 1,
+      spriteUrl: props.spriteUrl ?? null,
+      trainerId: props.trainerId ?? null,
+    };
   }
 
   get id(): string {
@@ -47,6 +58,10 @@ export class Pokemon {
     return this.props.type;
   }
 
+  get level(): number {
+    return this.props.level ?? 1;
+  }
+
   get hp(): number {
     return this.props.hp;
   }
@@ -57,6 +72,25 @@ export class Pokemon {
 
   get defense(): number {
     return this.props.defense;
+  }
+
+  get spriteUrl(): string | null {
+    return this.props.spriteUrl ?? null;
+  }
+
+  get trainerId(): string | null {
+    return this.props.trainerId ?? null;
+  }
+
+  updateLevel(newLevel: number): void {
+    if (newLevel < 1 || newLevel > 100) {
+      throw new AppError('O nível do Pokémon deve estar entre 1 e 100.', 400);
+    }
+    this.props.level = newLevel;
+  }
+
+  assignToTrainer(trainerId: string | null): void {
+    this.props.trainerId = trainerId;
   }
 
   update(props: Partial<Omit<PokemonProps, 'id'>>): void {
@@ -71,6 +105,9 @@ export class Pokemon {
         throw new AppError('Tipo do Pokémon não pode ser vazio.', 400);
       }
       this.props.type = props.type;
+    }
+    if (props.level !== undefined) {
+      this.updateLevel(props.level);
     }
     if (props.hp !== undefined) {
       if (props.hp <= 0) {
@@ -89,6 +126,12 @@ export class Pokemon {
         throw new AppError('A defesa do Pokémon deve ser maior que zero.', 400);
       }
       this.props.defense = props.defense;
+    }
+    if (props.spriteUrl !== undefined) {
+      this.props.spriteUrl = props.spriteUrl;
+    }
+    if (props.trainerId !== undefined) {
+      this.props.trainerId = props.trainerId;
     }
   }
 

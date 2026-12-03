@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # Serviço 1: A Nossa PokéManager API (Node.js + TS)
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pokemanager_api
+    restart: always
+    ports:
+      - "${PORT:-3333}:3333"
+    environment:
+      - PORT=${PORT:-3333}
+      - NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-pokemanager}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-pokemanager_db}?schema=public
+    volumes:
+      - ./src:/usr/src/app/src
+    command: sh -c "npx prisma migrate deploy && node dist/src/main/server.js"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - pokemanager_network
+
+  # Serviço 2: Banco de Dados PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: pokemanager_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pokemanager}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-pokemanager_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pokemanager_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pokemanager} -d ${POSTGRES_DB:-pokemanager_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pokemanager_network
+
+  # Serviço 3: Interface de Gerenciamento pgAdmin 4
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pokemanager_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@pokemanager.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-adminpassword}
+    ports:
+      - "${PGADMIN_PORT:-8080}:80"
+    volumes:
+      - pokemanager_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - pokemanager_network
+
+volumes:
+  pokemanager_postgres_data:
+    driver: local
+  pokemanager_pgadmin_data:
+    driver: local
+
+networks:
+  pokemanager_network:
+    driver: bridge

@@ -15,15 +15,17 @@ export class PokemonController {
   ) {}
 
   async create(req: Request, res: Response): Promise<Response> {
-    const { id, name, type, hp, attack, defense } = req.body;
+    const { id, name, type, level, hp, attack, defense, trainerId } = req.body;
 
     const pokemon = await this.createPokemonUseCase.execute({
       id,
       name,
       type,
-      hp: Number(hp),
-      attack: Number(attack),
-      defense: Number(defense),
+      level: level !== undefined ? Number(level) : undefined,
+      hp: hp !== undefined ? Number(hp) : undefined,
+      attack: attack !== undefined ? Number(attack) : undefined,
+      defense: defense !== undefined ? Number(defense) : undefined,
+      trainerId,
     });
 
     return res.status(201).json({
@@ -33,11 +35,27 @@ export class PokemonController {
   }
 
   async list(req: Request, res: Response): Promise<Response> {
-    const { type } = req.query;
+    const { type, page, limit } = req.query;
 
-    const pokemons = await this.listPokemonsUseCase.execute(
-      type ? String(type) : undefined,
-    );
+    const pageNum = page ? Number(page) : undefined;
+    const limitNum = limit ? Number(limit) : undefined;
+
+    const pokemons = await this.listPokemonsUseCase.execute({
+      type: type ? String(type) : undefined,
+      page: pageNum,
+      limit: limitNum,
+    });
+
+    if (pageNum !== undefined || limitNum !== undefined) {
+      return res.status(200).json({
+        data: pokemons.map((pokemon) => pokemon.toJSON()),
+        meta: {
+          page: pageNum ?? 1,
+          limit: limitNum ?? 10,
+          total: pokemons.length,
+        },
+      });
+    }
 
     return res.status(200).json({
       data: pokemons.map((pokemon) => pokemon.toJSON()),
@@ -56,7 +74,7 @@ export class PokemonController {
 
   async update(req: Request, res: Response): Promise<Response> {
     const id = String(req.params.id);
-    const { name, type, hp, attack, defense } = req.body;
+    const { name, type, level, hp, attack, defense } = req.body;
 
     const pokemon = await this.updatePokemonUseCase.execute(id, {
       name,
@@ -65,6 +83,10 @@ export class PokemonController {
       attack: attack !== undefined ? Number(attack) : undefined,
       defense: defense !== undefined ? Number(defense) : undefined,
     });
+
+    if (level !== undefined) {
+      pokemon.updateLevel(Number(level));
+    }
 
     return res.status(200).json({
       message: 'Pokémon atualizado com sucesso!',

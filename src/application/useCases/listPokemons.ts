@@ -1,13 +1,21 @@
 import { Pokemon } from '@domain/entities/pokemon';
-import { IPokemonRepository } from '@domain/repositories/pokemon.repository';
+import {
+  IPokemonRepository,
+  ListPokemonsOptions,
+} from '@domain/repositories/pokemon.repository';
+
+export type ListPokemonsInput = ListPokemonsOptions;
 
 export class ListPokemonsUseCase {
   constructor(private pokemonRepository: IPokemonRepository) {}
 
-  async execute(type?: string): Promise<Pokemon[]> {
-    if (type) {
-      return await this.pokemonRepository.findByType(type);
+  async execute(input?: string | ListPokemonsInput): Promise<Pokemon[]> {
+    if (typeof input === 'string') {
+      return this.pokemonRepository.findByType(input);
     }
-    return await this.pokemonRepository.findAll();
+    if (input?.type && !input.page && !input.limit) {
+      return this.pokemonRepository.findByType(input.type);
+    }
+    return this.pokemonRepository.findAll(input);
   }
 }

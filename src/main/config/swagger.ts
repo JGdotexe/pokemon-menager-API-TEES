@@ -4,9 +4,15 @@ import path from 'path';
 import swaggerUi from 'swagger-ui-express';
 
 export const setupSwagger = (app: Express): void => {
-  const swaggerFile = path.resolve(__dirname, 'swagger-output.json');
+  const possiblePaths = [
+    path.resolve(__dirname, 'swagger-output.json'),
+    path.resolve(process.cwd(), 'src/main/config/swagger-output.json'),
+    path.resolve(process.cwd(), 'dist/src/main/config/swagger-output.json'),
+  ];
 
-  if (fs.existsSync(swaggerFile)) {
+  const swaggerFile = possiblePaths.find((p) => fs.existsSync(p));
+
+  if (swaggerFile) {
     const swaggerDocument = JSON.parse(fs.readFileSync(swaggerFile, 'utf8'));
     app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   } else {

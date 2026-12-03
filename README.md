@@ -1,179 +1,166 @@
-# PokeManager API - Modulo 1
+# PokéManager API - Módulo 2 (Entrega 2)
 
 ![Node.js](https://img.shields.io/badge/Node.js-v20-green?logo=nodedotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-v5.0-blue?logo=typescript)
 ![Express](https://img.shields.io/badge/Express-v5.0-lightgrey?logo=express)
+![Prisma](https://img.shields.io/badge/ORM-Prisma%206-indigo?logo=prisma)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2016-blue?logo=postgresql)
+![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker)
+![Zod](https://img.shields.io/badge/Validation-Zod-3068b7)
 ![Clean Architecture](https://img.shields.io/badge/Architecture-Clean--Arch-orange)
 ![Swagger](https://img.shields.io/badge/Documentation-Swagger-brightgreen?logo=swagger)
 
-API RESTful para gerenciamento do catálogo e atributos de Pokémons desenvolvida na disciplina de **Tópicos Especiais em Engenharia de Software (UFF)**.
+API RESTful para gerenciamento de Treinadores e Pokémons com integração à **PokéAPI oficial**, persistência relacional com **PostgreSQL + Prisma ORM**, validação estrita com **Zod** e conteinerização completa com **Docker & Docker Compose**, desenvolvida na disciplina de **Projeto de Banco de Dados / Tópicos Especiais em Engenharia de Software (UFF)**.
 
-Este repositório contempla a **Entrega 1 (Módulo 1)**, focada no desacoplamento de código via **Clean Architecture**, persistência em memória (*In-Memory Repository*), documentação interativa gerada automaticamente com **Swagger / OpenAPI 3.0** e tratamento centralizado de exceções com **AppError** e **Middleware Global**.
+Este repositório contempla a **Entrega 2 (Módulo 2)**.
 
 ---
 
-## Arquitetura do Projeto
+## 🏛️ Arquitetura do Projeto (Clean Architecture)
 
-O projeto segue os princípios da **Clean Architecture (Arquitetura Limpa)**, mantendo a regra de dependência unidirecional voltada para o núcleo do domínio:
+O projeto segue rigorosamente os princípios da **Clean Architecture (Arquitetura Limpa)**, mantendo a regra de dependência voltada sempre para o núcleo de regras de negócio:
 
 ```text
 src/
-├── domain/                      # [Camada 1: Núcleo] Entidades e contratos
-│   ├── entities/                # Regras de negócio puras (Pokemon com validações)
-│   ├── errors/                  # Exceções customizadas de domínio (AppError)
-│   └── repositories/            # Contratos de persistência (IPokemonRepository)
+├── domain/                         # [Camada 1: Núcleo] Entidades e Contratos
+│   ├── entities/                   # Regras de negócio puras (Pokemon, Trainer)
+│   ├── errors/                     # Exceções de domínio (AppError, ConflictError, NotFoundError, UnauthorizedError)
+│   └── repositories/               # Contratos de persistência (IPokemonRepository, ITrainerRepository)
 │
-├── application/                 # [Camada 2: Aplicação] Casos de Uso e Orquestração
-│   └── useCases/                # CreatePokemon, ListPokemons, GetPokemonById, UpdatePokemon, DeletePokemon
+├── application/                    # [Camada 2: Aplicação] Casos de Uso e Gateways
+│   ├── gateways/                   # Contrato com APIs externas (IPokeApiGateway)
+│   └── useCases/                   # Orquestração de regras de negócio:
+│       ├── searchPokedex.ts        # Consulta na PokéAPI oficial
+│       ├── createTrainer.ts        # Cadastro de treinador (com e-mail único)
+│       ├── capturePokemon.ts       # Captura de Pokémon (regra do limite de 6 no time)
+│       ├── getTrainerTeam.ts       # Listagem do time do treinador
+│       ├── listTrainers.ts         # Listagem de treinadores
+│       ├── getTrainerById.ts       # Busca de treinador por ID
+│       ├── deleteTrainer.ts        # Remoção de treinador e liberação de Pokémons
+│       ├── createPokemon.ts        # Criação de Pokémon no catálogo
+│       ├── listPokemons.ts         # Listagem com filtros e paginação
+│       ├── getPokemonById.ts       # Busca por ID
+│       ├── updatePokemon.ts        # Atualização
+│       └── deletePokemon.ts        # Exclusão
 │
-├── infrastructure/              # [Camada 3: Infraestrutura e Frameworks]
-│   ├── database/                # Implementação em memória (InMemoryPokemonRepository)
-│   └── http/                    # Express: Controllers, Middlewares e Rotas
-│       ├── controllers/         # PokemonController (limpo, sem try/catch)
-│       ├── middlewares/         # Middleware global de captura de erros (errorHandler)
-│       └── routes/              # Roteamento Express com anotações Swagger (#swagger.*)
+├── infrastructure/                 # [Camada 3: Infraestrutura e Frameworks]
+│   ├── database/
+│   │   ├── in-memory/              # Repositório em memória legado (InMemoryPokemonRepository)
+│   │   └── prisma/                 # Persistência relacional PostgreSQL com Prisma ORM
+│   │       ├── client.ts           # Instância singleton do PrismaClient
+│   │       ├── prismaError.mapper.ts # Mapeamento de códigos Prisma (P2002, P2003, P2025) para AppError
+│   │       ├── prismaPokemon.repository.ts # Implementação real de IPokemonRepository
+│   │       └── prismaTrainer.repository.ts # Implementação real de ITrainerRepository
+│   ├── providers/                  # Implementações de serviços externos
+│   │   └── pokeApi.provider.ts     # Consumo da PokéAPI via Fetch API nativo
+│   └── http/                       # Camada Web Express
+│       ├── controllers/            # PokedexController, TrainerController, PokemonController
+│       ├── middlewares/            # errorHandler global e validateRequest (Zod)
+│       ├── routes/                 # pokedex.routes, trainer.routes, pokemon.routes
+│       └── schemas/                # Schemas Zod de validação de borda
 │
-└── main/                        # [Camada 4: Composição / Setup]
-    ├── config/                  # Swagger setup e swagger-autogen script
-    ├── factories/               # Injeção de dependências (makePokemonController)
-    └── server.ts                # Inicialização do servidor HTTP e pipeline Express
+└── main/                           # [Camada 4: Composição / Setup]
+    ├── config/                     # Swagger setup e swagger-autogen script
+    ├── factories/                  # Injeção de dependências e composição das instâncias
+    └── server.ts                   # Inicialização do servidor HTTP Express
 ```
 
 ---
 
-## Tecnologias Utilizadas
+## 🚀 Tecnologias Utilizadas
 
-- **Runtime:** Node.js
-- **Linguagem:** TypeScript (strict mode ativado)
+- **Runtime:** Node.js (v20+)
+- **Linguagem:** TypeScript (strict mode ativado com path aliases `@domain/*`, `@application/*`, etc.)
 - **Framework Web:** Express
-- **Execução em Desenvolvimento:** tsx
-- **Documentação da API:** Swagger UI Express + swagger-autogen (OpenAPI 3.0)
-- **Padronização e Qualidade:** ESLint + Prettier
+- **Banco de Dados:** PostgreSQL 16
+- **ORM:** Prisma ORM 6
+- **Validação de Schemas:** Zod
+- **Integração Externa:** PokéAPI oficial (Fetch API nativo)
+- **Documentação Interativa:** Swagger UI Express + swagger-autogen (OpenAPI 3.0)
+- **Conteinerização:** Docker & Docker Compose (com Postgres e pgAdmin 4)
+- **Qualidade de Código:** ESLint + Prettier
 
 ---
 
-## Como Executar o Projeto Localmente
+## 🐳 Como Executar o Projeto com Docker Compose
 
 ### Pré-requisitos
+- Docker e Docker Compose instalados.
 
-- Node.js (v18 ou superior)
-- npm ou pnpm instalado
-
-### Passo a Passo
-
+### 1. Clonar o repositório e configurar variáveis de ambiente
 ```bash
-# 1. Clonar o repositório
+# Clone o repositório
 $ git clone https://github.com/JGdotexe/pokemon-menager-API-TEES.git
-
-# 2. Acessar a pasta do projeto
 $ cd pokemon-menager-API-TEES
 
-# 3. Instalar as dependências
+# Copie as variáveis de ambiente
+$ cp .env.example .env
+```
+
+### 2. Subir os containers (API + PostgreSQL + pgAdmin)
+```bash
+$ docker compose up -d
+```
+
+### 3. Acessar os serviços
+- **Swagger Documentation:** `http://localhost:3333/api/docs`
+- **API Base:** `http://localhost:3333/api/v1`
+- **pgAdmin 4:** `http://localhost:8080`
+  - Usuário: `admin@pokemanager.com`
+  - Senha: `adminpassword`
+
+---
+
+## 💻 Como Executar Localmente (Desenvolvimento)
+
+```bash
+# 1. Instalar as dependências
 $ npm install
 
-# 4. Executar o projeto em modo de desenvolvimento (gera o Swagger e inicia o servidor)
+# 2. Gerar os artefatos do Prisma
+$ npx prisma generate
+
+# 3. Executar o servidor de desenvolvimento
 $ npm run dev
 ```
 
-O servidor iniciará na porta **3333**:
-- **API Base URL:** `http://localhost:3333/api/v1`
-- **Documentação Interativa (Swagger UI):** `http://localhost:3333/api/docs`
+---
+
+## 📖 Endpoints da Entrega 2
+
+A documentação interativa completa está em `http://localhost:3333/api/docs`.
+
+### 1. Pokédex (Integração com PokéAPI)
+- `GET /api/v1/pokedex/search?name=pikachu`: Consulta dados oficiais em tempo real na PokéAPI e retorna o DTO formatado com tipos, HP, ataque, defesa e sprite.
+
+### 2. Treinadores (Trainers)
+- `POST /api/v1/trainers`: Cadastra um novo Treinador no PostgreSQL com validação de unicidade de e-mail (retorna `409 Conflict` se duplicado via erro P2002).
+- `GET /api/v1/trainers`: Lista todos os treinadores.
+- `GET /api/v1/trainers/:id`: Busca treinador por ID (UUID).
+- `DELETE /api/v1/trainers/:id`: Remove o treinador e torna seus Pokémons selvagens (`trainerId = null`).
+
+### 3. Captura e Equipe Pokémon (Regra de Negócio: Limite de 6)
+- `POST /api/v1/trainers/:trainerId/captures`:
+  - Recebe o ID do treinador e o nome do Pokémon.
+  - Consulta a PokéAPI oficial para validar a espécie e carregar atributos/imagem.
+  - **Regra de Negócio:** Se o treinador já possui 6 Pokémons em seu time, impede a captura e responde com `409 Conflict` (`O treinador já possui o limite máximo de 6 Pokémons em seu time`).
+  - Salva a captura no banco associada ao treinador.
+- `GET /api/v1/trainers/:trainerId/team`: Lista o time atual de Pokémons do treinador.
+
+### 4. Catálogo de Pokémons (Persistência Prisma + Paginação)
+- `GET /api/v1/pokemons?type=Electric&page=1&limit=10`: Lista com suporte a filtros e paginação.
+- `GET /api/v1/pokemons/:id`: Busca Pokémon por ID.
+- `POST /api/v1/pokemons`: Cadastro manual no banco com validação Zod.
+- `PUT /api/v1/pokemons/:id`: Atualização de Pokémon.
+- `DELETE /api/v1/pokemons/:id`: Remoção de Pokémon.
 
 ---
 
-## Documentação dos Endpoints (RESTful)
+## 🛡️ Tratamento Global de Erros e Validação de Borda
 
-A documentação completa e interativa com a opção **"Try it out"** está disponível em `http://localhost:3333/api/docs`.
-
-| Método | Endpoint | Descrição | Status de Sucesso |
-|---|---|---|---|
-| **POST** | `/api/v1/pokemons` | Cadastra um novo Pokémon no catálogo | `201 Created` |
-| **GET** | `/api/v1/pokemons` | Lista todos os Pokémons (com suporte a `?type=Fire`) | `200 OK` |
-| **GET** | `/api/v1/pokemons/:id` | Busca os dados de um Pokémon pelo seu ID | `200 OK` |
-| **PUT** | `/api/v1/pokemons/:id` | Atualiza os atributos de um Pokémon | `200 OK` |
-| **DELETE**| `/api/v1/pokemons/:id` | Remove um Pokémon do catálogo | `204 No Content` |
-
----
-
-## Exemplos de Requisições (cURL)
-
-### 1. Cadastrar Pokémon (POST - Status 201 Created)
-```bash
-curl --request POST \
-  --url http://localhost:3333/api/v1/pokemons \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "id": "150",
-    "name": "Mewtwo",
-    "type": "Psychic",
-    "hp": 106,
-    "attack": 110,
-    "defense": 90
-  }'
-```
-
-### 2. Listar Todos os Pokémons (GET - Status 200 OK)
-```bash
-curl --request GET \
-  --url http://localhost:3333/api/v1/pokemons
-```
-
-### 3. Filtrar por Tipo (GET com Query Param - Status 200 OK)
-```bash
-curl --request GET \
-  --url 'http://localhost:3333/api/v1/pokemons?type=Electric'
-```
-
-### 4. Buscar por ID (GET com Route Param - Status 200 OK)
-```bash
-curl --request GET \
-  --url http://localhost:3333/api/v1/pokemons/25
-```
-
-### 5. Atualizar Pokémon (PUT - Status 200 OK)
-```bash
-curl --request PUT \
-  --url http://localhost:3333/api/v1/pokemons/25 \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "name": "Pikachu Fortalecido",
-    "type": "Electric",
-    "hp": 50,
-    "attack": 65,
-    "defense": 45
-  }'
-```
-
-### 6. Remover Pokémon (DELETE - Status 204 No Content)
-```bash
-curl --request DELETE \
-  --url http://localhost:3333/api/v1/pokemons/25
-```
-
----
-
-## Padronização e Tratamento de Erros
-
-A API adota a classe customizada `AppError` e um **Middleware Global de Erros (`errorHandler`)**:
-- Erros de validação e regra de negócio retornam respostas JSON padronizadas com status `400 Bad Request`, `404 Not Found` ou `409 Conflict`.
-- Exceções não tratadas disparam status `500 Internal Server Error` sem expor a stack interna da aplicação para o cliente.
-
-Exemplo de resposta de erro:
-```json
-{
-  "status": "error",
-  "statusCode": 404,
-  "message": "Pokémon não encontrado no catálogo."
-}
-```
-
----
-
-## Checklist de Requisitos da Entrega 1
-
-- [x] **Estrutura Clean Architecture:** Pastas `domain`, `application`, `infrastructure` e `main` separadas.
-- [x] **Entidades & Repositórios:** Entidade `Pokemon` com validações de negócio e `InMemoryPokemonRepository` funcional.
-- [x] **Rotas HTTP & REST:** Operações GET, POST, PUT e DELETE implementadas com status codes semânticos (`200`, `201`, `204`, `400`, `404`, `500`).
-- [x] **Documentação:** Swagger UI rodando interativamente em `/api/docs`.
-- [x] **Tratamento de Erros:** Middleware central `errorHandler` capturando instâncias de `AppError`.
-- [x] **Documentação do Repositório:** `README.md` completo com guia de execução e exemplos cURL.
+- **Validação com Zod (Fail-Fast):** Requisições com payloads incorretos são interrompidas na borda (`validateRequest`) respondendo imediatamente com `400 Bad Request` e a lista dos campos inválidos.
+- **Mapeamento de Erros Prisma (`PrismaErrorMapper`):**
+  - `P2002` (Violação de constraint única) $\rightarrow$ `409 Conflict`
+  - `P2003` (Chave estrangeira inexistente) $\rightarrow$ `400 Bad Request`
+  - `P2025` (Registro não encontrado) $\rightarrow$ `404 Not Found`
+- **Exceções de Domínio:** `AppError`, `ConflictError`, `NotFoundError`, `UnauthorizedError`.
