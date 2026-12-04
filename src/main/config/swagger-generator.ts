@@ -3,17 +3,33 @@ import swaggerAutogen from 'swagger-autogen';
 
 const doc = {
   info: {
-    version: '2.0.0',
+    version: '3.0.0',
     title: 'PokéManager API',
     description:
-      'API RESTful para gerenciamento de Treinadores e catálogo de Pokémons integrada à PokéAPI oficial, desenvolvida para a disciplina de Projeto de Banco de Dados / TEES (UFF)',
+      'API RESTful para gerenciamento de Treinadores e catálogo de Pokémons integrada à PokéAPI oficial, com autenticação JWT, RBAC, Docker, Testes e CI/CD.',
   },
   host: 'localhost:3333',
   basePath: '/',
-  schemes: ['http'],
+  schemes: ['http', 'https'],
   consumes: ['application/json'],
   produces: ['application/json'],
+  securityDefinitions: {
+    bearerAuth: {
+      type: 'apiKey',
+      name: 'Authorization',
+      in: 'header',
+      description: 'Informe o Token JWT no formato: Bearer <seu_token>',
+    },
+  },
   tags: [
+    {
+      name: 'Auth',
+      description: 'Endpoints de registro, login, refresh token e logout',
+    },
+    {
+      name: 'Me',
+      description: 'Endpoints protegidos do time do treinador autenticado',
+    },
     {
       name: 'Pokemons',
       description: 'Endpoints de gerenciamento do catálogo de Pokémons',
@@ -62,12 +78,21 @@ const doc = {
       name: 'Ash Ketchum',
       email: 'ash@kanto.org',
       city: 'Pallet Town',
+      role: 'TRAINER',
       createdAt: '2026-09-10T12:00:00.000Z',
     },
     CreateTrainerDto: {
       name: 'Ash Ketchum',
       email: 'ash@kanto.org',
       city: 'Pallet Town',
+      password: 'pikachuPassword123',
+    },
+    LoginDto: {
+      email: 'ash@kanto.org',
+      password: 'pikachuPassword123',
+    },
+    UpdateRoleDto: {
+      role: 'GYM_LEADER',
     },
     CapturePokemonDto: {
       name: 'pikachu',
@@ -97,6 +122,6 @@ const doc = {
 };
 
 const outputFile = path.resolve(__dirname, 'swagger-output.json');
-const endpointsFiles = [path.resolve(__dirname, '../server.ts')];
+const endpointsFiles = [path.resolve(__dirname, '../app.ts')];
 
 swaggerAutogen({ openapi: '3.0.0' })(outputFile, endpointsFiles, doc);

@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { AppError } from '@domain/errors/app.error';
 import { PrismaErrorMapper } from '@infrastructure/database/prisma/prismaError.mapper';
+import { logger } from '@infrastructure/observability/logger';
 
 export function errorHandler(
   error: Error,
@@ -50,7 +51,7 @@ export function errorHandler(
   }
 
   // 4. Erros Desconhecidos ou Críticos de Sistema (500 Internal Server Error)
-  console.error('💥 [Uncaught System Exception]:', error);
+  logger.error({ err: error }, 'Erro interno não tratado');
 
   return res.status(500).json({
     status: 'error',

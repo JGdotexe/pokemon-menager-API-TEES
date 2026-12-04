@@ -3,12 +3,13 @@ import {
   PokeApiPokemonDTO,
 } from '@application/gateways/pokeApi.gateway';
 import { AppError } from '@domain/errors/app.error';
+import { env } from '@infrastructure/config/env';
 
 export class PokeApiProvider implements IPokeApiGateway {
   async searchPokemon(name: string): Promise<PokeApiPokemonDTO | null> {
     try {
       const response = await fetch(
-        `https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(name.toLowerCase().trim())}`,
+        `${env.POKEAPI_BASE_URL}/pokemon/${encodeURIComponent(name.toLowerCase().trim())}`,
       );
 
       if (response.status === 404) {

@@ -1,16 +1,27 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "version": "2.0.0",
+    "version": "3.0.0",
     "title": "PokéManager API",
-    "description": "API RESTful para gerenciamento de Treinadores e catálogo de Pokémons integrada à PokéAPI oficial, desenvolvida para a disciplina de Projeto de Banco de Dados / TEES (UFF)"
+    "description": "API RESTful para gerenciamento de Treinadores e catálogo de Pokémons integrada à PokéAPI oficial, com autenticação JWT, RBAC, Docker, Testes e CI/CD."
   },
   "servers": [
     {
       "url": "http://localhost:3333/"
+    },
+    {
+      "url": "https://localhost:3333/"
     }
   ],
   "tags": [
+    {
+      "name": "Auth",
+      "description": "Endpoints de registro, login, refresh token e logout"
+    },
+    {
+      "name": "Me",
+      "description": "Endpoints protegidos do time do treinador autenticado"
+    },
     {
       "name": "Pokemons",
       "description": "Endpoints de gerenciamento do catálogo de Pokémons"
@@ -25,6 +36,310 @@
     }
   ],
   "paths": {
+    "/health": {
+      "get": {
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Cadastro de treinador com senha criptografada",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parseAsync(req",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Treinador cadastrado com sucesso."
+          },
+          "400": {
+            "description": "Dados de entrada inválidos."
+          },
+          "409": {
+            "description": "E-mail já cadastrado."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrainerDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Autentica o treinador e retorna JWT Bearer Token e Refresh Token",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parseAsync(req",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Login realizado com sucesso."
+          },
+          "401": {
+            "description": "Credenciais inválidas."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh-token": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Renova o JWT Access Token usando o Refresh Token",
+        "description": "",
+        "parameters": [
+          {
+            "name": "parseAsync(req",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token renovado com sucesso."
+          },
+          "401": {
+            "description": "Refresh Token inválido ou expirado."
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parseAsync(req": {
+                    "example": "any"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Encerra a sessão atual e invalida o token JWT",
+        "description": "",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessão encerrada com sucesso."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/team": {
+      "get": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Lista o time do treinador autenticado",
+        "description": "",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Time retornado com sucesso."
+          },
+          "401": {
+            "description": "Não autenticado."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/team/catch": {
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Captura um Pokémon para o time do treinador autenticado",
+        "description": "",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parseAsync(req",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Pokémon capturado com sucesso!"
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "409": {
+            "description": "Limite máximo de 6 Pokémons atingido."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturePokemonDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/team/{captureId}": {
+      "delete": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Solta um Pokémon do time do treinador autenticado",
+        "description": "",
+        "parameters": [
+          {
+            "name": "captureId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parseAsync(req",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pokémon solto com sucesso!"
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Acesso negado: o Pokémon pertence a outro treinador."
+          },
+          "404": {
+            "description": "Pokémon não encontrado."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parseAsync(req": {
+                    "example": "any"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pokemons/": {
       "get": {
         "tags": [
@@ -559,6 +874,62 @@
         }
       }
     },
+    "/api/v1/trainers/{id}/role": {
+      "patch": {
+        "tags": [
+          "Trainers"
+        ],
+        "summary": "Altera o perfil de acesso (role) de um treinador",
+        "description": "Rota protegida por RBAC. Apenas treinadores com papel GYM_LEADER podem alterar papéis.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "UUID do Treinador"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil atualizado com sucesso."
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Acesso não autorizado (requer GYM_LEADER)."
+          },
+          "404": {
+            "description": "Treinador não encontrado."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pokedex/search": {
       "get": {
         "tags": [
@@ -748,6 +1119,10 @@
             "type": "string",
             "example": "Pallet Town"
           },
+          "role": {
+            "type": "string",
+            "example": "TRAINER"
+          },
           "createdAt": {
             "type": "string",
             "example": "2026-09-10T12:00:00.000Z"
@@ -768,6 +1143,32 @@
           "city": {
             "type": "string",
             "example": "Pallet Town"
+          },
+          "password": {
+            "type": "string",
+            "example": "pikachuPassword123"
+          }
+        }
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ash@kanto.org"
+          },
+          "password": {
+            "type": "string",
+            "example": "pikachuPassword123"
+          }
+        }
+      },
+      "UpdateRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "example": "GYM_LEADER"
           }
         }
       },
@@ -850,6 +1251,14 @@
             }
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "apiKey",
+        "name": "Authorization",
+        "in": "header",
+        "description": "Informe o Token JWT no formato: Bearer <seu_token>"
       }
     }
   }

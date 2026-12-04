@@ -1,33 +1,30 @@
-version: '3.8'
-
 services:
-  # Serviço 1: A Nossa PokéManager API (Node.js + TS)
   api:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: pokemanager_api
-    restart: always
+    restart: unless-stopped
     ports:
       - "${PORT:-3333}:3333"
     environment:
-      - PORT=${PORT:-3333}
-      - NODE_ENV=${NODE_ENV:-development}
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-pokemanager}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-pokemanager_db}?schema=public
-    volumes:
-      - ./src:/usr/src/app/src
-    command: sh -c "npx prisma migrate deploy && node dist/src/main/server.js"
+      PORT: ${PORT:-3333}
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pokemanager}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-pokemanager_db}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-pokemanager_docker_default_jwt_secret_32_chars_min}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      POKEAPI_BASE_URL: ${POKEAPI_BASE_URL:-https://pokeapi.co/api/v2}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - pokemanager_network
 
-  # Serviço 2: Banco de Dados PostgreSQL
   postgres:
     image: postgres:16-alpine
     container_name: pokemanager_postgres
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pokemanager}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
@@ -44,11 +41,10 @@ services:
     networks:
       - pokemanager_network
 
-  # Serviço 3: Interface de Gerenciamento pgAdmin 4
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: pokemanager_pgadmin
-    restart: always
+    restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@pokemanager.com}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-adminpassword}

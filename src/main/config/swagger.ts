@@ -2,6 +2,7 @@ import { Express } from 'express';
 import fs from 'fs';
 import path from 'path';
 import swaggerUi from 'swagger-ui-express';
+import { logger } from '@infrastructure/observability/logger';
 
 export const setupSwagger = (app: Express): void => {
   const possiblePaths = [
@@ -16,8 +17,8 @@ export const setupSwagger = (app: Express): void => {
     const swaggerDocument = JSON.parse(fs.readFileSync(swaggerFile, 'utf8'));
     app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   } else {
-    console.warn(
-      '[WARN] Arquivo swagger-output.json não encontrado. Execute "npm run swagger".',
+    logger.warn(
+      'Arquivo swagger-output.json não encontrado. Execute "npm run swagger".',
     );
   }
 };

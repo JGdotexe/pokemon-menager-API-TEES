@@ -1,53 +1,53 @@
-# ==========================================
-# Estágio 1: Build (Compilação do TypeScript)
-# ==========================================
-FROM node:22-alpine AS builder
+# ==============================================================================
+# ESTÁGIO 1: Dependências de Produção (deps)
+# ==============================================================================
+FROM node:20-alpine AS deps
+WORKDIR /app
 
-WORKDIR /usr/src/app
+RUN apk add --no-cache openssl
 
-# Copia os arquivos de dependências
-COPY package*.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm install prisma@6.19.3 --no-save
 
-# Instala todas as dependências (incluindo devDependencies para compilar)
+# ==============================================================================
+# ESTÁGIO 2: Compilação e Geração de Artefatos (builder)
+# ==============================================================================
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+RUN apk add --no-cache openssl
+
+COPY package.json package-lock.json ./
 RUN npm ci
 
-# Copia o código-fonte e configurações
-COPY . .
+COPY tsconfig.json tsconfig.build.json ./
+COPY prisma ./prisma
+COPY src ./src
 
-# Gera o Prisma Client dentro do container antes de compilar
 RUN npx prisma generate
-
-# Gera os arquivos compilados em JavaScript na pasta /dist
 RUN npm run build
-
-# Copia o JSON gerado pelo swagger-autogen (fica em src/, não em dist/)
 RUN cp src/main/config/swagger-output.json dist/src/main/config/swagger-output.json
 
-# ==========================================
-# Estágio 2: Runner (Ambiente de Execução)
-# ==========================================
-FROM node:22-alpine AS runner
-
-WORKDIR /usr/src/app
+# ==============================================================================
+# ESTÁGIO 3: Imagem Final de Execução (runner)
+# ==============================================================================
+FROM node:20-alpine AS runner
+WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Copia apenas os arquivos de manifesto de pacotes
-COPY package*.json ./
+RUN apk add --no-cache openssl
 
-# Instala APENAS as dependências de produção para reduzir o tamanho da imagem
-RUN npm ci --only=production && npm install prisma --no-save
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/prisma ./prisma
+COPY package.json ./
 
-# Traz os arquivos do schema e das migrations para o runner
-COPY --from=builder /usr/src/app/prisma ./prisma
+RUN chown -R node:node /app
+USER node
 
-# Copia os artefatos gerados pelo Prisma e o código compilado em JS
-COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client
-COPY --from=builder /usr/src/app/dist ./dist
-
-# Expõe a porta onde o Express escuta
 EXPOSE 3333
 
-# Comando para subir o servidor em produção
-CMD ["node", "dist/src/main/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main/server.js"]

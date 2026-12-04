@@ -1,9 +1,13 @@
 import { Router } from 'express';
 import { makeTrainerController } from '@main/factories/makeTrainerController.factory';
 import { validateRequest } from '../middlewares/validateRequest';
+import { authenticatedHandler } from '../middlewares/authenticatedHandler';
+import { roleHandler } from '../middlewares/roleHandler';
 import {
   createTrainerSchema,
   trainerIdParamSchema,
+  idParamSchema,
+  updateTrainerRoleSchema,
   capturePokemonSchema,
 } from '../schemas/trainer.schema';
 
@@ -169,6 +173,43 @@ trainerRoutes.get(
       }
     */
     return trainerController.getTeam(req, res).catch(next);
+  },
+);
+
+trainerRoutes.patch(
+  '/:id/role',
+  authenticatedHandler,
+  roleHandler(['GYM_LEADER']),
+  validateRequest({
+    params: idParamSchema,
+    body: updateTrainerRoleSchema,
+  }),
+  (req, res, next) => {
+    /*
+      #swagger.tags = ['Trainers']
+      #swagger.summary = 'Altera o perfil de acesso (role) de um treinador'
+      #swagger.description = 'Rota protegida por RBAC. Apenas treinadores com papel GYM_LEADER podem alterar papéis.'
+      #swagger.security = [{ "bearerAuth": [] }]
+      #swagger.parameters['id'] = {
+        in: 'path',
+        type: 'string',
+        required: true,
+        description: 'UUID do Treinador'
+      }
+      #swagger.requestBody = {
+        required: true,
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/UpdateRoleDto' }
+          }
+        }
+      }
+      #swagger.responses[200] = { description: 'Perfil atualizado com sucesso.' }
+      #swagger.responses[401] = { description: 'Não autenticado.' }
+      #swagger.responses[403] = { description: 'Acesso não autorizado (requer GYM_LEADER).' }
+      #swagger.responses[404] = { description: 'Treinador não encontrado.' }
+    */
+    return trainerController.updateRole(req, res).catch(next);
   },
 );
 
