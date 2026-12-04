@@ -15,6 +15,8 @@ export const setupSwagger = (app: Express): void => {
 
   if (swaggerFile) {
     const swaggerDocument = JSON.parse(fs.readFileSync(swaggerFile, 'utf8'));
+    // Usa URL relativa para funcionar tanto localmente quanto em produção (Render)
+    swaggerDocument.servers = [{ url: '/' }];
     app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   } else {
     logger.warn(

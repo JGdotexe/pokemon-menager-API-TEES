@@ -6,8 +6,8 @@
 
 API RESTful para gerenciamento de Treinadores e Pokémons desenvolvida com Clean Architecture, Prisma ORM, Autenticação JWT, RBAC, Docker, Testes Automatizados e CI/CD.
 
-🔗 **URL de Produção:** *(preencher após deploy no Render)*
-📖 **Documentação Swagger:** `http://localhost:3333/api/docs`
+🔗 **URL de Produção:** [https://pokemon-menager-api-tees.onrender.com](https://pokemon-menager-api-tees.onrender.com)
+📖 **Documentação Swagger:** [https://pokemon-menager-api-tees.onrender.com/api/docs](https://pokemon-menager-api-tees.onrender.com/api/docs)
 
 ## 🛠️ Tecnologias Utilizadas
 
